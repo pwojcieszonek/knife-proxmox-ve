@@ -227,6 +227,56 @@ RSpec.describe Knife::Proxmox::Api do
     end
   end
 
+  describe "#create_snapshot" do
+    it "posts snapname plus the given options and returns the UPID" do
+      stub = stub_request(:post, "#{base}/nodes/pve1/qemu/9001/snapshot")
+        .with(body: { "snapname" => "before-upgrade", "description" => "pre-upgrade", "vmstate" => "1" })
+        .to_return(status: 200, body: ProxmoxResponses.wrap(ProxmoxResponses.upid(type: "qmsnapshot")))
+
+      result = api.create_snapshot(
+        node: "pve1", vmid: 9001, snapname: "before-upgrade",
+        description: "pre-upgrade", vmstate: true
+      )
+
+      expect(stub).to have_been_requested
+      expect(result).to eq(ProxmoxResponses.upid(type: "qmsnapshot"))
+    end
+
+    it "sends only snapname when description and vmstate are omitted" do
+      stub = stub_request(:post, "#{base}/nodes/pve1/qemu/9001/snapshot")
+        .with(body: { "snapname" => "before-upgrade" })
+        .to_return(status: 200, body: ProxmoxResponses.wrap(ProxmoxResponses.upid(type: "qmsnapshot")))
+
+      api.create_snapshot(node: "pve1", vmid: 9001, snapname: "before-upgrade")
+
+      expect(stub).to have_been_requested
+    end
+
+    it "sends vmstate 0 when explicitly false, distinct from omitted" do
+      stub = stub_request(:post, "#{base}/nodes/pve1/qemu/9001/snapshot")
+        .with(body: { "snapname" => "before-upgrade", "vmstate" => "0" })
+        .to_return(status: 200, body: ProxmoxResponses.wrap(ProxmoxResponses.upid(type: "qmsnapshot")))
+
+      api.create_snapshot(node: "pve1", vmid: 9001, snapname: "before-upgrade", vmstate: false)
+
+      expect(stub).to have_been_requested
+    end
+  end
+
+  describe "#list_snapshots" do
+    it "drops the current pseudo-entry and returns the real snapshots" do
+      stub_request(:get, "#{base}/nodes/pve1/qemu/9001/snapshot")
+        .to_return(status: 200, body: ProxmoxResponses.snapshot_list)
+
+      result = api.list_snapshots(node: "pve1", vmid: 9001)
+
+      expect(result).to eq([
+        { name: "before-upgrade", description: "pre-upgrade", parent: nil,
+          snaptime: 1_700_000_000, vmstate: false },
+      ])
+    end
+  end
+
   describe "#vm_config" do
     it "returns the config Hash" do
       stub_request(:get, "#{base}/nodes/pve1/qemu/9001/config")
