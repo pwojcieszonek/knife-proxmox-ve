@@ -132,6 +132,32 @@ module Knife
         )
       end
 
+      # Create a snapshot of a VM's current disk state. +vmstate+ also dumps the VM's RAM,
+      # so a rollback resumes a live state instead of a disk-only, crash-consistent one —
+      # it takes much longer and needs free space on the VM's storage for the dump. Returns
+      # the UPID of the async snapshot task.
+      def create_snapshot(node:, vmid:, snapname:, description: nil, vmstate: nil)
+        params = { snapname:, description: }.compact
+        params[:vmstate] = vmstate ? 1 : 0 unless vmstate.nil?
+        @client.post("/nodes/#{enc(node)}/qemu/#{enc(vmid)}/snapshot", params)
+      end
+
+      # List a VM's snapshots. Proxmox also returns a "current" pseudo-entry for the live
+      # VM state (no snaptime, not a real snapshot) — dropped here so callers never mistake
+      # it for one.
+      def list_snapshots(node:, vmid:)
+        entries = @client.get("/nodes/#{enc(node)}/qemu/#{enc(vmid)}/snapshot") || []
+        entries.reject { |e| e["name"] == "current" }.map do |e|
+          {
+            name:        e["name"],
+            description: e["description"],
+            parent:      e["parent"],
+            snaptime:    e["snaptime"],
+            vmstate:     e["vmstate"].to_i == 1,
+          }
+        end
+      end
+
       # Current VM config Hash (string keys). Used to detect the cloud-init drive and to
       # read back a static IP after configuration.
       def vm_config(node:, vmid:)

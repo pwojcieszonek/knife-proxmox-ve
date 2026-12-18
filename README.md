@@ -84,7 +84,8 @@ export KNIFE_PROXMOX_TOKEN_SECRET="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 > this. The token needs: `VM.Clone`, `VM.Config.Disk`, `VM.Config.Network`,
 > `VM.Config.Memory`, `VM.Config.CPU`, `VM.Config.Cloudinit`, `VM.Config.Options`,
 > `VM.PowerMgmt`, `VM.Audit`, `VM.Monitor` (guest-agent calls; PVE 8 and earlier),
-> `VM.Allocate`, and `Datastore.AllocateSpace` on the target storage (full clones).
+> `VM.Allocate`, `VM.Snapshot` (`vm snapshot create`), and `Datastore.AllocateSpace` on
+> the target storage (full clones).
 
 ### TLS
 
@@ -250,6 +251,25 @@ Gracefully shuts a running VM down via ACPI (the API equivalent of `qm shutdown`
 until it is stopped. `--timeout SECONDS` (default 300) also bounds the ACPI wait inside the Proxmox
 task itself, so a guest that ignores the event fails the command instead of hanging it.
 Target resolution and the already-stopped case behave as in `vm start`.
+
+### `knife proxmox vm snapshot create NAME_OR_VMID SNAPNAME`
+
+Snapshots a VM and waits for the snapshot task (`--timeout SECONDS`, default 300).
+`--description` stores a note on the snapshot; `--vmstate` also dumps the VM's RAM, so a
+rollback resumes a live state instead of a disk-only, crash-consistent one — it takes
+much longer and needs free space on the VM's storage for the dump, so raise `--timeout`
+when using it. Target resolution behaves as in `vm start`.
+
+```bash
+knife proxmox vm snapshot create web-01 before-upgrade --description "pre-upgrade" --vmstate
+```
+
+### `knife proxmox vm snapshot list NAME_OR_VMID`
+
+Lists a VM's snapshots (name, description, parent, creation time, whether RAM was
+saved). The Proxmox `current` pseudo-entry (the live VM state, not a real snapshot) is
+dropped. Creation time is rendered as a local time string in the default table output;
+`--format json|yaml` keeps the raw Unix epoch. Target resolution behaves as in `vm start`.
 
 ## Development
 

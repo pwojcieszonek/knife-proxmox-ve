@@ -53,4 +53,14 @@ module ProxmoxResponses
   def next_id(id = 9001)
     wrap(id.to_s)
   end
+
+  # GET /nodes/{node}/qemu/{vmid}/snapshot — the "current" pseudo-entry plus one real
+  # snapshot, in the order Proxmox returns them.
+  def snapshot_list
+    wrap([
+      { "name" => "current", "description" => "You are here!" },
+      { "name" => "before-upgrade", "description" => "pre-upgrade", "parent" => nil,
+        "snaptime" => 1_700_000_000, "vmstate" => 0 },
+    ])
+  end
 end
